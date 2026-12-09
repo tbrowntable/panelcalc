@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Panel Calc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#e3e4df" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15181a" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Panel Load &amp; Heat Calc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering calc sheet shown to colleagues and inspectors
+   IDEA the panel's own load schedule, coloured like UL 508A wiring (blue DC, red AC control)
+   PICTURE the enclosure drawn to its real proportions, its backpanel filled with the devices, warming in tint, beside a thermometer of ambient vs predicted internal temp
+   COLOUR RAL 7035 light-grey backpanel ground, near-black ink, DC blue, AC red, heat orange
+   TYPE Barlow Semi Condensed (DIN-label feel) + Barlow
+   LAYOUT laptop: title row with actions; enclosure picture left, key results right; then inputs and tables full width. phone: title, picture, figures, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#e3e4df,#15181a);--card:light-dark(#fff,#1e2225);--ink:light-dark(#16191b,#e9ebe8);--mute:light-dark(#5b6166,#9aa1a6);--line:light-dark(#c9cbc4,#33393d);--dc:light-dark(#1d5bc4,#6a9cf2);--ac:light-dark(#c21f2e,#f06470);--heat:light-dark(#d9640f,#f59a4f);--ok:light-dark(#1d7a3e,#5cc985);--panel:light-dark(#f4f4ef,#262b2e);--field:light-dark(#fbfbf8,#14171a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:20px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:-.01em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,42px)}
+h2{font-size:24px;margin-bottom:12px}
+h3{font-size:18px;margin-bottom:8px}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+.top p{margin:4px 0 0;color:var(--mute)}
+.tabs{display:flex;gap:4px;margin-top:16px;border-bottom:2px solid var(--line)}
+.tabs button{border:0;background:none;padding:10px 16px;font:600 16px Barlow,system-ui,sans-serif;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-2px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--dc)}
+.btn{font:600 15px Barlow,system-ui,sans-serif;padding:9px 14px;min-height:42px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.btn.sm{min-height:34px;padding:5px 10px;font-size:14px}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--dc);outline-offset:1px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px}
+.fig{position:relative;min-height:400px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Barlow,sans-serif;font-size:14px;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.kpi{background:var(--card);padding:12px 14px}
+.kpi b{display:block;font:700 clamp(26px,3vw,34px)/1.1 "Barlow Semi Condensed",Barlow,system-ui,sans-serif;white-space:nowrap}
+.kpi>span{color:var(--mute);font-size:14px}
+.rec{margin-top:14px;padding:14px;border-radius:6px;background:var(--panel);border-left:5px solid var(--heat)}
+.rec.ok{border-color:var(--ok)}
+.rec b{font-size:18px}
+.rec p{margin:4px 0 0}
+.meter{height:12px;background:var(--panel);border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.meter i{display:block;height:100%;background:var(--dc)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
+label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute);font-weight:500}
+input,select{font:16px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:7px 8px;min-height:40px;width:100%}
+td input,td select{min-height:36px;padding:5px 6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:2px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.v{display:inline-block;padding:1px 7px;border-radius:4px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap}
+.v.dc{background:var(--dc)}.v.ac{background:var(--ac)}.v.bp{background:var(--mute)}.v.nd{background:var(--heat)}
+.warn{color:var(--ac);font-weight:600}
+.okc{color:var(--ok);font-weight:600}
+.note{color:var(--mute);font-size:14px}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+.sec{margin-top:16px}
+.flash{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:6px;font-weight:600;z-index:9;max-width:90vw}
+.imp{margin-top:12px;padding:14px;border:2px dashed var(--dc);border-radius:8px}
+.libtbl td{padding:3px 4px}
+.libtbl input,.libtbl select{font-size:14px}
+.x{border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;min-width:36px;min-height:36px}
+.x:hover{color:var(--ac)}
+.dev{display:flex;gap:8px;align-items:center}
+.bomlist{columns:2 260px;margin:8px 0 0;padding-left:18px;font-size:14px}
+.bomlist li{break-inside:avoid}
+#bomBox details{margin-top:8px}
+#bomBox summary{cursor:pointer;font-weight:600}
+fieldset.cov{grid-column:1/-1;border:1px solid var(--line);border-radius:5px;padding:6px 12px 10px;margin:0;display:flex;flex-wrap:wrap;gap:2px 20px}
+fieldset.cov legend{font-size:14px;color:var(--mute);font-weight:500;padding:0 4px}
+label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:16px;min-height:40px;cursor:pointer}
+label.ck input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--dc)}
+.topscroll{overflow-x:auto;overflow-y:hidden;height:16px;margin-bottom:2px}
+.topscroll>div{height:1px}
+.ds{font-size:13px;font-weight:600;color:var(--dc);white-space:nowrap}
+.imp.danger{border-color:var(--ac)}
+.imp p{margin:4px 0 10px}
+.btn.danger{background:var(--ac);color:#fff;border-color:var(--ac)}
+.picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2.2fr) 80px auto;gap:10px;align-items:end;margin-top:12px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:1000px){.picker{grid-template-columns:repeat(3,minmax(0,1fr))}.picker .wide{grid-column:1/-1}}
+@media(max-width:600px){.picker{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.ndrow td{background:color-mix(in srgb,var(--heat) 14%,transparent)}
+@media(min-width:1180px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:860px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}.fig{min-height:340px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.stack td input,.stack td select{max-width:60%}}
+</style>
+<style>
+[hidden]{display:none!important}
+img{max-width:100%}
+body{padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+.inst{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--card);padding:12px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:20;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.inst p{margin:0;flex:1;font-size:15px}
+.inst button{background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:6px 10px;font:600 14px Barlow,system-ui}
+</style>
+</head>
+<body>
+<script>
+window.__iosShare=async(filename,data)=>{
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!ios||!navigator.canShare)return null;
+  const type=filename.endsWith('.pdf')?'application/pdf':filename.endsWith('.csv')?'text/csv':filename.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':filename.endsWith('.json')?'application/json':'application/octet-stream';
+  const file=new File([data instanceof Blob?data:new Blob([data])],filename,{type});
+  if(!navigator.canShare({files:[file]}))return null;
+  try{await navigator.share({files:[file]});return true}catch(e){return e&&e.name==='AbortError'?false:null}
+};
+</script>
+
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1>Panel Load &amp; Heat Calc</h1><p>UL 508A load schedule, circuit protection and enclosure thermal check</p></div>
+    <div class="acts">
+      <button class="btn" id="bOpen">Open project</button>
+      <button class="btn" id="bSave">Save project</button>
+      <button class="btn pri" id="bPdf">Generate PDF</button>
+      <input type="file" id="fProj" accept=".json" hidden>
+    </div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tCalc" aria-selected="true">Panel calc</button>
+    <button role="tab" id="tLib" aria-selected="false">Parts library</button>
+  </div>
+</div></div>
+
+<main id="vCalc">
+<div class="band" style="padding-top:0"><div class="wrap hero">
+  <div class="card" style="padding:10px"><div class="fig" id="fig"><svg id="svg" role="img" aria-label="Enclosure heat picture"></svg></div></div>
+  <div class="card">
+    <div class="kpis" id="kpis"></div>
+    <div id="recBox"></div>
+    <div id="dcBox" style="margin-top:14px"></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div class="card">
+    <div class="top" style="align-items:center"><h2 style="margin:0">Devices in panel</h2><div class="acts"><button class="btn sm" id="bBom">Import BOM (Excel)</button><button class="btn sm" id="bClear">Clear list</button><input type="file" id="fBom" accept=".xlsx,.xls,.csv" hidden></div></div>
+    <div id="bomBox"></div>
+    <div class="picker">
+      <label>Manufacturer<select id="fMfr"></select></label>
+      <label>Device type<select id="fCat"></select></label>
+      <label>Search<input id="fQ" type="search" placeholder="Part no. or description"></label>
+      <label class="wide"><span id="fCount">Device</span><select id="fPart"></select></label>
+      <label>Qty<input id="fQty" type="number" min="1" step="1" value="1"></label>
+      <button class="btn pri" id="bAddF">Add device</button>
+    </div>
+    <p class="warn" id="ndWarn" hidden></p><div class="scroll sec"><table class="stack" id="tItems"><thead><tr><th>Tag</th><th>Device</th><th class="n">Qty</th><th>Supply</th><th class="n">A each</th><th class="n">Heat W each</th><th></th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="grid2 sec">
+    <div class="card">
+      <h2>Project &amp; supply</h2>
+      <div class="form">
+        <label>Project<input id="p_name"></label>
+        <label>Panel tag<input id="p_tag"></label>
+        <label>Customer<input id="p_cust"></label>
+        <label>Designed by<input id="p_by"></label>
+        <label>Revision<input id="p_rev"></label>
+        <label>Line voltage<select id="p_line"><option>480</option><option>240</option><option>208</option><option>120</option></select></label>
+        <label>Line phases<select id="p_ph"><option value="3">3-phase</option><option value="1">1-phase</option></select></label>
+        <label>Control voltage (AC)<select id="p_ctl"><option>120</option><option>230</option></select></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Enclosure &amp; ambient</h2>
+      <div class="form">
+        <label>Height (in)<input id="e_h" type="number" min="1" step="1"></label>
+        <label>Width (in)<input id="e_w" type="number" min="1" step="1"></label>
+        <label>Depth (in)<input id="e_d" type="number" min="1" step="1"></label>
+        <label>Material<select id="e_mat"><option value="5.5">Painted steel</option><option value="4.5">Stainless steel</option><option value="12">Aluminum</option><option value="3.5">Polycarbonate / fiberglass</option></select></label>
+        <label>Rating<select id="e_nema"><option>NEMA 1</option><option>NEMA 12</option><option>NEMA 4</option><option>NEMA 4X</option></select></label>
+        <fieldset class="cov"><legend>Non-heat transferring surfaces</legend>
+          <label class="ck"><input type="checkbox" id="c_top">Top</label>
+          <label class="ck"><input type="checkbox" id="c_front">Front</label>
+          <label class="ck"><input type="checkbox" id="c_back">Back</label>
+          <label class="ck"><input type="checkbox" id="c_left">Left side</label>
+          <label class="ck"><input type="checkbox" id="c_right">Right side</label>
+          <span class="note" style="flex-basis:100%">Check faces that are against a wall, another enclosure or a covering. The bottom is never counted.</span></fieldset>
+        <label>Max ambient (°F)<input id="e_ta" type="number" step="1"></label>
+        <label>Max internal (°F)<input id="e_ti" type="number" step="1"></label>
+        <label>Min ambient (°F)<input id="e_tamin" type="number" step="1"></label>
+        <label>Min internal (°F)<input id="e_timin" type="number" step="1"></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card sec">
+    <h2>Power &amp; circuit protection</h2>
+    <div class="scroll"><table id="tPow"></table></div>
+    <p class="note">Protection is sized per device at 125% of its current, rounded up to the next standard rating. Branch protection is a UL 489 breaker or UL 248 Class CC fuse. A UL 1077 supplementary protector or electronic circuit protector is allowed only downstream of listed branch protection (UL 508A SB/31). Wire sizes use the UL 508A / NEC 240.4(D) small-conductor limits for copper. Backplane-powered modules add their backplane watts to panel heat; their load is assumed to be within the chassis power supply or I/O adapter rating.</p>
+  </div>
+
+  <div class="grid2 sec">
+    <div class="card"><h2>Distribution</h2><div class="scroll"><table id="tDist"></table></div></div>
+    <div class="card"><h2>Heat &amp; cooling</h2><div class="scroll"><table id="tHeat"></table></div><p class="note" id="thNote"></p></div>
+  </div>
+  <p class="note sec">Design aid only. Check every result against the manufacturer's data, UL 508A, NFPA 79 and NEC before release. Thermal method follows IEC 60890 / IEC TR 60890 effective-surface-area practice.</p>
+</div></div>
+</main>
+
+<main id="vLib" hidden>
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div class="card">
+    <div class="top" style="align-items:center"><div><h2 style="margin:0">Parts library</h2><p class="note" id="libNote" style="margin:4px 0 0"></p></div>
+      <div class="acts"><button class="btn sm" id="bImp">Import Excel / CSV</button><button class="btn sm" id="bExp">Export CSV</button><button class="btn sm" id="bAddPart">+ Add part</button><button class="btn sm" id="bReset">Restore default</button><button class="btn sm" id="bClearLib">Clear library</button><input type="file" id="fImp" accept=".xlsx,.xls,.csv" hidden></div></div>
+    <div id="impBox"></div>
+    <label style="max-width:320px;margin:10px 0">Search<input id="libQ" type="search" placeholder="Part no., description, make"></label><p class="note">"A @ supply" is current from the 24 VDC panel supply (or AC input). "Backplane W" is power drawn from a chassis or adapter bus: it counts as heat but not as 24 VDC load. Heat defaults to supply W plus backplane W. Power supplies need output V and A, efficiency, and rated input A. "Heat W" overrides the computed heat when the datasheet gives a dissipation value. Out V, Out A, Eff % and In A apply to power supplies only. Paste the datasheet URL into "Datasheet link" to keep the source with each part; it shows on the device list and in the PDF.</p>
+    <div class="topscroll" id="libTop" aria-hidden="true"><div></div></div><div class="scroll" id="libScroll"><table class="libtbl stack" id="tLibT"></table></div>
+  </div>
+</div></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const CATS=['PLC CPU','PLC I/O','Communication','Ethernet switch','Power supply','Chassis power supply','Hardware','HMI','Other DC','Other AC'];
+const SUPPLIES=['24VDC','12VDC','48VDC','120VAC','230VAC','480VAC','Backplane','None'];
+const parseRow=(mfr,desc,pn,volt,amp,extra)=>{
+  const vt=String(volt||'').trim(),at=String(amp||'').trim(),d=String(desc||'');
+  const src=(vt||'–')+' | '+(at||'–')+(extra?' | '+extra:'');
+  const p={id:'',cat:'',mfr:String(mfr||'').trim(),pn:String(pn||'').trim(),desc:d.trim(),supply:'None',amps:'',bpW:'',heat:'',outV:'',outA:'',eff:'',inA:'',ocpd:'',url:'',note:'',src,data:'ok'};
+  const L=d.toLowerCase();
+  p.cat=/power supply/.test(L)?(/vac/i.test(vt)?'Chassis power supply':'Power supply'):/switch|sfp/.test(L)?'Ethernet switch':/adapter|interface|network|ethernet module|enet/.test(L)?'Communication':/controller|processor|partner|cpu/.test(L)?'PLC CPU':/ifm|cable|terminal block|base\b|chassis|rack|carrier|assy|assembly|mounting|retention|feed-through/.test(L)?'Hardware':/input|output|iop|analog|digital|\bi\/o\b/.test(L)?'PLC I/O':'Other DC';
+  const notes=[];
+  if(/not found/i.test(vt+at)){p.data='nodata';p.supply=/vdc/i.test(vt)?'24VDC':'None';notes.push('No power data: enter from datasheet');p.note=notes.join('; ');return p}
+  if(/^na\b/i.test(at)){p.data='passive';const par=at.match(/\((.*)\)/);if(/pass-through/i.test(vt))notes.push('Pass-through, no own load');if(par&&!/pass-through/i.test(par[1]))notes.push(par[1]);p.heat=0;p.note=notes.join('; ');return p}
+  if(p.cat==='Chassis power supply'){
+    p.supply='120VAC';const a=at.match(/([\d.]+)\s*A\s*@\s*120/i),w=at.match(/([\d.]+)\s*W\b/i),va=at.match(/([\d.]+)\s*VA\b/i);
+    if(a)p.amps=+a[1];else if(w){p.amps=+(+w[1]/0.8/120).toFixed(3);p.heat=+(+w[1]*0.25).toFixed(1);notes.push(w[1]+' W output; input A and loss estimated at 80% eff.');p.data='est'}
+    if(a&&p.heat===''){const vin=va?+va[1]:120*p.amps;p.heat=+(vin*0.25).toFixed(1);notes.push('Loss estimated at 25% of '+(va?va[1]+' VA':'input')+'; check datasheet');p.data='est'}
+    p.note=notes.join('; ');return p}
+  const bpCtx=/backplane|rack bus|pointbus/i.test(vt);const bpOnly24=/backplane/i.test(vt);
+  const bpV=(vt.match(/([\d.]+)\s*VDC\s*BP/i)||[])[1];
+  const pts=+((d.match(/(\d+)[\s-]*(pt|point)/i)||[])[1]||1);
+  let amps=0,bp=0,anyAmp=false;
+  for(let tok of at.split(';')){
+    let t=tok.trim();if(!t)continue;
+    const par=[...t.matchAll(/\(([^)]*)\)/g)].map(m=>m[1]);t=t.replace(/\([^)]*\)/g,' ').trim();
+    for(const x of par){if(/^mp$/i.test(x.trim()))continue;notes.push(x.trim())}
+    const tag=(t.match(/^(SA|BP|MP)\b/i)||[])[1]?.toUpperCase();
+    if(/loads/i.test(t)&&!/^[\d.]+\s*A\s*\+/i.test(t)){notes.push(t);continue}
+    if(tag==='SA'&&/max/i.test(t)){notes.push('SA '+t.replace(/^SA\s*/i,'')+' pass-through: enter field load');continue}
+    const m=t.match(/([\d.]+)\s*A(?![a-z])/i);if(!m){const w=t.match(/([\d.]+)\s*W\b/i);if(w){amps+=+w[1]/24;anyAmp=true}continue}
+    let a=+m[1];if(/\/\s*pt/i.test(t)){a*=pts;notes.push(m[1]+' A/pt × '+pts)}
+    if(/\+\s*(loads|outputs)/i.test(t))notes.push('plus field loads');
+    const vm=t.match(/@\s*([\d.]+)\s*V/i);
+    let v=vm?+vm[1]:tag==='BP'?+(bpV||15):tag==='SA'||tag==='MP'?24:+((vt.match(/([\d.]+)\s*V/i)||[])[1]||24);
+    const toBp=tag==='BP'||v<20||(v>=20&&bpOnly24)||(!vm&&bpCtx&&!tag&&!/24\s*vdc\s*field/i.test(vt));
+    if(toBp)bp+=a*v;else{amps+=a*(v/24);anyAmp=true}
+  }
+  if(anyAmp){p.amps=+amps.toFixed(4);p.supply='24VDC'}
+  if(bp>0){p.bpW=+bp.toFixed(3);if(!anyAmp)p.supply='Backplane'}
+  if(!anyAmp&&!bp){p.data='nodata';notes.push('No power value found')}
+  p.note=notes.join('; ');return p};
+
+const LOGO='data:image/png;base64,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';
+const DEFAULT_LIB=/*LIB*/[{"id":"g1","cat":"Hardware","mfr":"Honeywell","pn":"CC-MCAR01","desc":"Carrier channel Assy-Series C","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | NA","data":"passive"},{"id":"g2","cat":"PLC CPU","mfr":"Honeywell","pn":"CC-PCNT05","desc":"C300 controller module","supply":"24VDC","amps":0.24,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.240A","data":"ok"},{"id":"g3","cat":"PLC CPU","mfr":"Honeywell","pn":"CC-TCNT01","desc":"C300 controller IOTA","supply":"24VDC","amps":0.311,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.311A","data":"ok"},{"id":"g4","cat":"Communication","mfr":"Honeywell","pn":"CC-PEIM01","desc":"Series C enet interface module (EIM)","supply":"24VDC","amps":0.165,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.165A","data":"ok"},{"id":"g5","cat":"Communication","mfr":"Honeywell","pn":"CC-TEIM01","desc":"Series C enet interface module IOTA","supply":"None","amps":"","bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"No power data: enter from datasheet","src":"Not found | Not found","data":"nodata"},{"id":"g6","cat":"Communication","mfr":"Honeywell","pn":"CC-INWM01","desc":"Control network module (CNM)","supply":"None","amps":"","bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"No power data: enter from datasheet","src":"Not found | Not found","data":"nodata"},{"id":"g7","cat":"Hardware","mfr":"Honeywell","pn":"900R01-0400","desc":"Controledge one slot rack","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g8","cat":"PLC CPU","mfr":"Honeywell","pn":"900UOC-0100","desc":"Controledge controller","supply":"Backplane","amps":"","bpW":3.75,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5VDC (rack bus) | 0.750A","data":"ok"},{"id":"g9","cat":"Hardware","mfr":"Honeywell","pn":"900RM-0100","desc":"Controledge retention module","supply":"Backplane","amps":"","bpW":0.005,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.001A @ 5VDC","data":"ok"},{"id":"g10","cat":"Chassis power supply","mfr":"Honeywell","pn":"900P01-0501","desc":"Controledge power supply","supply":"120VAC","amps":0.604,"bpW":"","heat":14.5,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"58 W output; input A and loss estimated at 80% eff.","src":"90-264VAC | 58W * | *output rating","data":"est"},{"id":"g11","cat":"Hardware","mfr":"Honeywell","pn":"MC-HPFH01","desc":"HPM file assembly 7-slot","supply":"None","amps":"","bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"No power data: enter from datasheet","src":"Not found | Not found","data":"nodata"},{"id":"g12","cat":"PLC I/O","mfr":"Honeywell","pn":"MC-PHAI01","desc":"PMIO Hart AI IOP 16pt","supply":"None","amps":"","bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"No power data: enter from datasheet","src":"Not found | Not found","data":"nodata"},{"id":"g13","cat":"PLC I/O","mfr":"Honeywell","pn":"MC-PAOY22","desc":"PMIO Analog output 16pt","supply":"24VDC","amps":0.112,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.112A","data":"ok"},{"id":"g14","cat":"PLC I/O","mfr":"Honeywell","pn":"MC-PDIX02","desc":"PMIO Digital input 32pt","supply":"24VDC","amps":0.09,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.090A","data":"ok"},{"id":"g15","cat":"PLC I/O","mfr":"Honeywell","pn":"MC-PDOX02","desc":"PMIO Digital output 32pt","supply":"24VDC","amps":0.064,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.064A","data":"ok"},{"id":"g16","cat":"Hardware","mfr":"Rockwell","pn":"1756-A7","desc":"ControlLogix 7 slot chassis","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g17","cat":"Chassis power supply","mfr":"Rockwell","pn":"1756-PA75","desc":"ControlLogix chassis power supply 120VAC","supply":"120VAC","amps":0.83,"bpW":"","heat":25,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"Loss estimated at 25% of 100 VA; check datasheet","src":"120VAC (85-265VAC) | 0.83A @120VAC (100VA max)","data":"est"},{"id":"g18","cat":"PLC CPU","mfr":"Rockwell","pn":"1756-L81ES","desc":"ControlLogix safety processor","supply":"Backplane","amps":"","bpW":6.126,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5.1VDC / 1.2VDC (backplane) | 1.20A @5.1V; 0.005A @1.2V","data":"ok"},{"id":"g19","cat":"PLC CPU","mfr":"Rockwell","pn":"1756-L8SP","desc":"ControlLogix safety partner","supply":"Backplane","amps":"","bpW":6.126,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5.1VDC / 1.2VDC (backplane) | 1.20A @5.1V; 0.005A @1.2V","data":"ok"},{"id":"g20","cat":"Communication","mfr":"Rockwell","pn":"1756-EN2TR","desc":"ControlLogix Ethernet adapter","supply":"Backplane","amps":"","bpW":5.172,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5.1VDC / 24VDC (backplane) | 1.0A @5.1V; 0.003A @24V","data":"ok"},{"id":"g21","cat":"PLC I/O","mfr":"Rockwell","pn":"1756-IB16I","desc":"Digital input, 16-point, 24 VDC, isolated","supply":"Backplane","amps":"","bpW":0.582,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5.1VDC / 24VDC (backplane) | 0.100A @5.1V; 0.003A @24V","data":"ok"},{"id":"g22","cat":"PLC I/O","mfr":"Rockwell","pn":"1756-OB16I","desc":"Digital output, 16-point, 24 VDC, isolated","supply":"Backplane","amps":"","bpW":1.845,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5.1VDC / 24VDC (backplane) | 0.350A @5.1V; 0.0025A @24V","data":"ok"},{"id":"g23","cat":"PLC I/O","mfr":"Rockwell","pn":"1756-IF8I","desc":"Analog input, 8-point, high-level, isolated (FW 2.011)","supply":"Backplane","amps":"","bpW":4.62,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"0.400A sourcing","src":"5.1VDC / 24VDC (backplane) | 0.200A @5.1V; 0.150A @24V (0.400A sourcing)","data":"ok"},{"id":"g24","cat":"PLC I/O","mfr":"Rockwell","pn":"1756-OF8I","desc":"Analog output, 8-point, 4-20 mA, isolated","supply":"Backplane","amps":"","bpW":10.26,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5.1VDC / 24VDC (backplane) | 0.200A @5.1V; 0.385A @24V max","data":"ok"},{"id":"g25","cat":"Hardware","mfr":"Rockwell","pn":"1492-RAIFM8S-3","desc":"Feed-through isolated 8 channel analog IFM","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g26","cat":"Hardware","mfr":"Rockwell","pn":"1492-ACABLE050YA","desc":"Pre-wired cable for 1756 analog I/O modules","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g27","cat":"Hardware","mfr":"Rockwell","pn":"1492-IFM40F-FS24A-4","desc":"40-point isolated fusible digital IFM, 4 terminals per input","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"Pass-through, no own load; 2A/pt, 12A/module rating","src":"10-30VAC/DC (pass-through) | NA (2A/pt, 12A/module rating)","data":"passive"},{"id":"g28","cat":"Hardware","mfr":"Rockwell","pn":"1492-IFM40F-FS24-4","desc":"Fusible individually isolated IFM w/ 24V AC/DC blown fuse indicators, 4 terminals/output","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"Pass-through, no own load","src":"24VAC/DC (pass-through) | NA (pass-through)","data":"passive"},{"id":"g29","cat":"Hardware","mfr":"Rockwell","pn":"1492-CABLE050Y","desc":"Pre-wired cable for 1756 digital I/O modules, 40-pin IFM connector","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g30","cat":"Communication","mfr":"Rockwell","pn":"1794-AENTR","desc":"Flex IO Ethernet module","supply":"24VDC","amps":0.4,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"0.500A max","src":"24VDC (19.2-31.2VDC) | 0.400A @24V (0.500A max)","data":"ok"},{"id":"g31","cat":"Hardware","mfr":"Rockwell","pn":"1794-TB3","desc":"Flex IO base","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g32","cat":"PLC I/O","mfr":"Rockwell","pn":"1794-IB8","desc":"Flex IO 8 pt digital input","supply":"24VDC","amps":0.064,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"0.011A max; 0.008 A/pt \u00d7 8","src":"24VDC (10-31.2VDC) | 0.008A/pt nom (0.011A max)","data":"ok"},{"id":"g33","cat":"PLC I/O","mfr":"Rockwell","pn":"1794-OB8","desc":"Flex IO 8 pt digital output","supply":"24VDC","amps":0.035,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"4A max; plus field loads","src":"24VDC (10-31.2VDC) | 0.035A + loads (4A max)","data":"ok"},{"id":"g34","cat":"PLC I/O","mfr":"Rockwell","pn":"1794-OE4","desc":"Flex IO 4 pt analog output","supply":"24VDC","amps":0.07,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"+ outputs","src":"24VDC | 0.070A (+ outputs)","data":"ok"},{"id":"g35","cat":"PLC I/O","mfr":"Rockwell","pn":"1794-IE8","desc":"Flex IO 8 pt analog output","supply":"24VDC","amps":0.06,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC | 0.060A","data":"ok"},{"id":"g36","cat":"Communication","mfr":"Rockwell","pn":"5094-AENTR","desc":"Flex 5000 Ethernet adapter 8 modules RJ45","supply":"24VDC","amps":1.25,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC (18-32VDC) | 1.250A (MP)","data":"ok"},{"id":"g37","cat":"PLC I/O","mfr":"Rockwell","pn":"5094-IB16S","desc":"Flex 5000 16 point 24V DC safety input, sink","supply":"Backplane","amps":"","bpW":1.5,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"SA 3.0A max pass-through: enter field load","src":"24VDC SA; 15VDC BP | SA 3.0A max; BP 0.100A","data":"ok"},{"id":"g38","cat":"PLC I/O","mfr":"Rockwell","pn":"5094-IF4IHS","desc":"Flex 5000 safety analog 4 in isolated HART","supply":"24VDC","amps":0.26,"bpW":1.5,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC SA; 15VDC BP | SA 0.260A; BP 0.100A","data":"ok"},{"id":"g39","cat":"PLC I/O","mfr":"Rockwell","pn":"5094-OW4IS","desc":"Flex 5000 4 point AC/DC safety relay output, isolated N.O.","supply":"24VDC","amps":0.125,"bpW":1.5,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC SA; 15VDC BP | SA 0.125A; BP 0.100A","data":"ok"},{"id":"g40","cat":"PLC I/O","mfr":"Rockwell","pn":"5094-OB16S","desc":"Flex 5000 16 point 24VDC safety output","supply":"Backplane","amps":"","bpW":1.5,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"SA 8.2A max pass-through: enter field load","src":"24VDC SA; 15VDC BP | SA 8.2A max; BP 0.100A","data":"ok"},{"id":"g41","cat":"PLC I/O","mfr":"Rockwell","pn":"5094-IB16","desc":"Flex 5000 16 point 24VDC input module","supply":"24VDC","amps":0.135,"bpW":1.2,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC SA; 15VDC BP | SA 0.135A; BP 0.080A","data":"ok"},{"id":"g42","cat":"Hardware","mfr":"Rockwell","pn":"5094-RTB3I","desc":"Flex 5000 isolated terminal block screw","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g43","cat":"Hardware","mfr":"Rockwell","pn":"5094-RTB3","desc":"Flex 5000 terminal block screw","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g44","cat":"Hardware","mfr":"Rockwell","pn":"5094-RTB3W","desc":"Flex 5000 isolated relay output terminal block","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g45","cat":"Hardware","mfr":"Rockwell","pn":"5094-MB","desc":"Flex 5000 mounting base","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g46","cat":"Communication","mfr":"Rockwell","pn":"1734-AENTR","desc":"Point IO Ethernet adapter","supply":"24VDC","amps":0.425,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC (10-28.8VDC) | 0.425A @24V","data":"ok"},{"id":"g47","cat":"PLC I/O","mfr":"Rockwell","pn":"1734-IB8S","desc":"Point IO digital input, safety 8 pt","supply":"Backplane","amps":"","bpW":0.625,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5VDC POINTBus; 24VDC field | 0.125A @5V","data":"ok"},{"id":"g48","cat":"PLC I/O","mfr":"Rockwell","pn":"1734-OB8S","desc":"Point IO digital output, safety 8 pt","supply":"Backplane","amps":"","bpW":0.625,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"loads 8A max","src":"5VDC POINTBus; 24VDC field | 0.125A @5V; loads 8A max","data":"ok"},{"id":"g49","cat":"PLC I/O","mfr":"Rockwell","pn":"1734-IB8","desc":"Point IO digital input 8 pt","supply":"Backplane","amps":"","bpW":0.375,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5VDC POINTBus; 24VDC field | 0.075A @5V","data":"ok"},{"id":"g50","cat":"PLC I/O","mfr":"Rockwell","pn":"1734-OB8","desc":"Point IO digital output 8 pt","supply":"Backplane","amps":"","bpW":0.375,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"loads 3A max","src":"5VDC POINTBus; 24VDC field | 0.075A @5V; loads 3A max","data":"ok"},{"id":"g51","cat":"PLC I/O","mfr":"Rockwell","pn":"1734-OE2C","desc":"Point IO analog output","supply":"24VDC","amps":0.07,"bpW":0.375,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5VDC POINTBus; 24VDC field | 0.075A @5V; 0.070A @24V","data":"ok"},{"id":"g52","cat":"PLC I/O","mfr":"Rockwell","pn":"1734-IE2C","desc":"Point IO analog input","supply":"24VDC","amps":0.01,"bpW":0.375,"heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"5VDC POINTBus; 24VDC field | 0.075A @5V; 0.010A @24V","data":"ok"},{"id":"g53","cat":"Hardware","mfr":"Rockwell","pn":"1734-TB3","desc":"Point IO base","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"g54","cat":"Ethernet switch","mfr":"Rockwell","pn":"1783-CMS20DP","desc":"Stratix 5200 switch - 20-port switch","supply":"24VDC","amps":2.6,"bpW":"","heat":"","outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"24VDC (12-48VDC) | 2.6A @24V","data":"ok"},{"id":"g55","cat":"Ethernet switch","mfr":"Rockwell","pn":"1783-SFP1GLX","desc":"1000BASE-LX single-mode fiber - SFP module","supply":"None","amps":"","bpW":"","heat":0,"outV":"","outA":"","eff":"","inA":"","ocpd":"","note":"","src":"NA | NA","data":"passive"},{"id":"ps1","cat":"Power supply","mfr":"Generic","pn":"PS-24-2.5","desc":"Power supply 24VDC 2.5A, 60W, 120VAC input","supply":"120VAC","amps":"","bpW":"","heat":"","outV":24,"outA":2.5,"eff":88,"inA":1.1,"ocpd":"","note":"Typical values: replace with your selected model","src":"","data":"est"},{"id":"ps2","cat":"Power supply","mfr":"Generic","pn":"PS-24-5","desc":"Power supply 24VDC 5A, 120W, 120VAC input","supply":"120VAC","amps":"","bpW":"","heat":"","outV":24,"outA":5,"eff":90,"inA":1.4,"ocpd":"","note":"Typical values: replace with your selected model","src":"","data":"est"},{"id":"ps3","cat":"Power supply","mfr":"Generic","pn":"PS-24-10","desc":"Power supply 24VDC 10A, 240W, 120VAC input","supply":"120VAC","amps":"","bpW":"","heat":"","outV":24,"outA":10,"eff":93,"inA":2.4,"ocpd":"","note":"Typical values: replace with your selected model","src":"","data":"est"},{"id":"ps4","cat":"Power supply","mfr":"Generic","pn":"PS-24-20","desc":"Power supply 24VDC 20A, 480W, 120VAC input","supply":"120VAC","amps":"","bpW":"","heat":"","outV":24,"outA":20,"eff":94,"inA":4.6,"ocpd":"","note":"Typical values: replace with your selected model","src":"","data":"est"},{"id":"ps5","cat":"Power supply","mfr":"Generic","pn":"PS-24-40","desc":"Power supply 24VDC 40A, 960W, 120VAC input","supply":"120VAC","amps":"","bpW":"","heat":"","outV":24,"outA":40,"eff":94,"inA":8.8,"ocpd":"","note":"Typical values: replace with your selected model","src":"","data":"est"}];
+const DEFAULT_PROJECT={meta:{name:'Gemini Lab',tag:'CP-101',cust:'',by:'',rev:'A',line:'480',ph:'3',ctl:'120'},
+ enc:{h:36,w:30,d:10,mat:'5.5',nema:'NEMA 12',cov:{top:false,front:false,back:true,left:false,right:false},ta:95,ti:104,tamin:32,timin:41},
+ items:[{u:1,id:'g16',qty:1,tag:'RACK1',fa:''},{u:2,id:'g17',qty:1,tag:'RACK1-PS',fa:''},{u:3,id:'g18',qty:1,tag:'PLC1',fa:''},{u:4,id:'g19',qty:1,tag:'PLC1-SP',fa:''},{u:5,id:'g20',qty:1,tag:'ENET1',fa:''},{u:6,id:'g21',qty:2,tag:'PLC1-DI',fa:''},{u:7,id:'g22',qty:1,tag:'PLC1-DO',fa:''},{u:8,id:'g23',qty:1,tag:'PLC1-AI',fa:''},{u:9,id:'g24',qty:1,tag:'PLC1-AO',fa:''},{u:10,id:'g46',qty:1,tag:'RIO1',fa:''},{u:11,id:'g49',qty:2,tag:'RIO1-DI',fa:''},{u:12,id:'g50',qty:2,tag:'RIO1-DO',fa:'0.5'},{u:13,id:'g53',qty:4,tag:'RIO1-BASE',fa:''},{u:14,id:'g54',qty:1,tag:'ES1',fa:''},{u:15,id:'g55',qty:2,tag:'ES1-SFP',fa:''},{u:16,id:'ps3',qty:1,tag:'PS1',fa:''}]};
+
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okUrl=u=>/^https?:\/\/\S+$/i.test(String(u||'').trim());
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
+const f=(n,d=1)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fA=n=>n==null?'–':(n<10?f(n,2):f(n,1));
+const F2C=t=>(t-32)*5/9, C2F=t=>t*9/5+32;
+const $=id=>document.getElementById(id);
+
+let S;
+try{S=JSON.parse(localStorage.getItem('panelcalc.v2')||'null')}catch(e){S=null}
+const hotData=window.claude?.hot?.data;
+if(hotData&&hotData.lib)S=hotData;
+if(!S||!S.lib||!S.project)S={lib:clone(DEFAULT_LIB),project:clone(DEFAULT_PROJECT)};
+const persist=()=>{try{localStorage.setItem('panelcalc.v2',JSON.stringify(S))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>S);
+
+/* ---------- standards ---------- */
+const STD_AC=[0.5,1,2,3,4,5,6,7,8,10,12,15,16,20,25,30,35,40,45,50,60];
+const STD_DC=[0.5,1,2,3,4,6,8,10,13,16,20,25,32];
+const STD_CC=[0.5,1,1.5,2,2.5,3,3.5,4,5,6,7,8,10,12,15,17.5,20,25,30];
+const STD_BRK=[15,20,25,30,35,40,45,50,60,70,80,90,100,110,125,150,175,200,225,250];
+const STD_DISC=[16,25,30,40,60,63,80,100,125,160,200,250];
+const STD_XF=[50,75,100,150,200,250,300,350,500,750,1000,1500,2000,3000,5000];
+const STD_PS=[2.5,3.8,5,10,20,40];
+const STD_AC_BTU=[1000,1500,2000,3000,4000,5000,6000,8000,10000,12000,15000,20000];
+const STD_HTR=[10,20,30,50,60,75,100,150,200,250,300,400,500];
+const WIRE=[[18,7],[16,10],[14,15],[12,20],[10,30],[8,40],[6,55],[4,70]];
+const up=(a,x)=>a.find(v=>v>=x-1e-9)??null;
+const down=(a,x)=>{let r=null;for(const v of a)if(v<=x+1e-9)r=v;return r};
+const wireFor=a=>{const w=WIRE.find(r=>r[1]>=a);return w?w[0]+' AWG':'see 310.16'};
+const parseSup=s=>{if(/backplane/i.test(s))return{v:0,t:'BP'};if(!s||/^none/i.test(s))return{v:0,t:'NONE'};const m=String(s||'').toUpperCase().match(/([\d.]+)\s*V?\s*(AC|DC)?/);const v=m?parseFloat(m[1]):24;const t=m&&m[2]?m[2]:(v<=60?'DC':'AC');return{v,t}};
+const SURF=['top','front','back','left','right'],SURF_N={top:'Top',front:'Front',back:'Back',left:'Left side',right:'Right side'};
+const MOUNT_COV={free:[],wall:['back'],endFree:['right'],endWall:['back','right'],midFree:['left','right'],midWall:['back','left','right'],midWallRoof:['back','left','right','top']};
+const getCov=E=>{if(!E.cov){const m=MOUNT_COV[E.mount]||['back'];E.cov=Object.fromEntries(SURF.map(k=>[k,m.includes(k)]))}return E.cov};
+const covText=E=>{const c=getCov(E),l=SURF.filter(k=>c[k]).map(k=>SURF_N[k]);return l.length?l.join(', '):'none'};
+const effArea=(H,W,D,c)=>(c.top?0:1.4)*W*D+(c.front?0:0.9)*H*W+(c.back?0:0.9)*H*W+(c.left?0:0.9)*H*D+(c.right?0:0.9)*H*D;
+
+/* ---------- calculation ---------- */
+function compute(){
+  const P=S.project,lib=new Map(S.lib.map(p=>[p.id,p]));
+  const ctlV=+P.meta.ctl,lineV=+P.meta.line,ph=+P.meta.ph;
+  const rows=[],dc={},psList=[];
+  for(const it of P.items){
+    const p=lib.get(it.id);if(!p)continue;
+    const qty=Math.max(0,num(it.qty)||0);const s=parseSup(p.supply);
+    if(p.cat==='Power supply'){
+      const outV=num(p.outV)||24,outA=num(p.outA)||0,eff=(num(p.eff)||90)/100,inA=num(p.inA)||(outV*outA/eff/(s.v*0.95));
+      const r={it,p,qty,s,ps:true,outV,outA,eff,inA,amps:inA};
+      psList.push(r);rows.push(r);(dc[outV]??=(dc[outV]={v:outV,loadA:0,loadW:0,capA:0})).capA+=outA*qty;
+    }else{
+      const a=(s.t==='DC'||s.t==='AC')?(num(p.amps)||0):0,w=a*s.v,bp=num(p.bpW)||0,fa=0;
+      const h=num(p.heat)??(w+bp);
+      const r={it,p,qty,s,amps:a,watts:w,bp,fa,heat:h,nodata:p.data==='nodata'};rows.push(r);
+      const bv=s.t==='DC'?s.v:24;
+      if(s.t==='DC'||fa>0){(dc[bv]??=(dc[bv]={v:bv,loadA:0,loadW:0,capA:0}));dc[bv].loadA+=(a+fa)*qty;dc[bv].loadW+=(w+fa*bv)*qty}
+    }
+  }
+  // share DC load across supplies on the same bus
+  for(const r of psList){const b=dc[r.outV];const share=b.capA>0?r.outA/b.capA:0;r.pout=b.loadW*share;r.pin=r.pout/r.eff;r.heat=num(r.p.heat)??r.pout*(1/r.eff-1);r.watts=r.pin}
+  // protection per row
+  for(const r of rows){
+    const o=null;
+    if(r.nodata){r.prot=null;r.protTxt='Enter power data in library';r.wire='–';continue}
+    if(r.s.t==='BP'||r.s.t==='NONE'){r.prot=null;r.protTxt=r.s.t==='BP'?'Fed from chassis / adapter bus':(r.fa?'Field load only':'None (no power connection)');r.wire='–';if(!r.fa)continue;}
+    if(r.s.t==='DC'||r.s.t==='BP'||r.s.t==='NONE'){const need=(r.amps+(r.fa||0))*1.25;r.prot=o||up(STD_DC,Math.max(need,0.5));r.protTxt=r.prot+' A DC, ECP or UL 1077'+(need<=4?' (Class 2 capable)':'');}
+    else{const need=r.amps*1.25;r.prot=o||up(STD_AC,Math.max(need,1));r.protTxt=r.prot+' A UL 489 / '+(up(STD_CC,r.prot)??r.prot)+' A Class CC'+(r.ps?' (C-curve or time-delay for inrush)':'');}
+    r.wire=r.prot?wireFor(r.prot):'–';
+  }
+  // AC control loads
+  let ctlVA=0,ctlRatedA=0,lineDevA=0,lineDevVA=0;
+  for(const r of rows){if(r.s.t!=='AC')continue;
+    const va=r.ps?r.pin/0.95:r.s.v*r.amps;
+    if(r.s.v===lineV&&lineV!==ctlV){lineDevA+=r.amps*r.qty;lineDevVA+=va*r.qty}
+    else{ctlVA+=va*r.qty;ctlRatedA+=r.amps*r.qty}}
+  const needX=lineV!==ctlV&&ctlVA>0;
+  let xf=null;
+  if(needX){const va=up(STD_XF,ctlVA*1.25)||ctlVA*1.25;const ip=va/lineV,is=va/ctlV;
+    const pri=ip>=9?up(STD_BRK.concat(STD_CC).sort((a,b)=>a-b),ip*1.25):down(STD_CC,ip*(ip<2?3:1.67));
+    const sec=is>=9?up(STD_CC.concat(STD_BRK).sort((a,b)=>a-b),is*1.25):down(STD_CC,is*1.67);
+    const lf=va<=250?0.10:va<=1000?0.07:0.05;
+    xf={va,ip,is,pri,sec,priPct:ip>=9?125:ip<2?300:167,secPct:is>=9?125:167,loss:ctlVA*lf,load:ctlVA};}
+  const fla=(xf?xf.ip:(lineV===ctlV?ctlRatedA:0))+lineDevA;
+  const mainO=up(STD_BRK,Math.max(fla*1.25,15)),disc=up(STD_DISC,mainO||15);
+  // heat
+  const heatRows=rows.filter(r=>r.heat>0).map(r=>({tag:r.it.tag,desc:r.p.desc,qty:r.qty,each:r.heat,tot:r.heat*r.qty,ps:r.ps}));
+  if(xf)heatRows.push({tag:'CPT',desc:'Control transformer '+xf.va+' VA (est. losses)',qty:1,each:xf.loss,tot:xf.loss});
+  const Q=heatRows.reduce((a,h)=>a+h.tot,0);
+  // thermal
+  const E=P.enc,i2m=0.0254,H=(num(E.h)||1)*i2m,W=(num(E.w)||1)*i2m,D=(num(E.d)||1)*i2m;
+  const A=effArea(H,W,D,getCov(E)),k=+E.mat,kA=k*A;
+  const ta=F2C(num(E.ta)??95),ti=F2C(num(E.ti)??104),tamin=F2C(num(E.tamin)??32),timin=F2C(num(E.timin)??41);
+  const marg=0,ttF=num(E.ti)??104,tt=F2C(ttF);
+  const dT=kA>0?Q/kA:0,tint=ta+dT,qc=Q+kA*(ta-tt),gap=tt-ta;
+  const sealed=E.nema==='NEMA 4'||E.nema==='NEMA 4X';
+  const th={A,k,kA,ta,ti,tt,marg,dT,tint,qc,gap,sealed};const thr=f(ttF,0)+' °F max internal temperature';
+  if(qc<=0)th.rec={ok:true,t:'No active cooling needed',d:'Internal temperature settles near '+f(C2F(tint),0)+' °F, below the '+thr+'.'};
+  else{
+    const cfm=gap>0?3.1*qc/gap*0.5886:null,hx=gap>0?qc/gap:null,btu=up(STD_AC_BTU,qc*1.1*3.412)||qc*1.1*3.412;
+    th.fan=cfm;th.hx=hx;th.acBtu=btu;th.acW=qc;
+    if(!sealed&&gap>=5/1.8*1)th.rec={t:'Filter fan, at least '+f(Math.ceil(cfm*1.3/5)*5,0)+' CFM free-air',d:'Inside would reach '+f(C2F(tint),0)+' °F, above the '+thr+'. Remove '+f(qc,0)+' W to hold '+f(ttF,0)+' °F. Required airflow is '+f(cfm,0)+' CFM; add 30% for filter loss. Use a fan and filter kit that keeps the '+E.nema+' rating.'};
+    else if(gap>=5/1.8)th.rec={t:'Air-to-air heat exchanger, '+f(hx,1)+' W/°C ('+f(hx/1.8,1)+' W/°F)',d:'Inside would reach '+f(C2F(tint),0)+' °F, above the '+thr+'. Remove '+f(qc,0)+' W with a '+f(gap*1.8,0)+' °F inside-to-ambient difference. A closed-loop unit keeps the '+E.nema+' seal.'};
+    else th.rec={t:'Enclosure air conditioner, '+f(btu,0)+' BTU/hr',d:'Inside would reach '+f(C2F(tint),0)+' °F, above the '+thr+'. Ambient is too close to (or above) the '+f(ttF,0)+' °F target for fans or exchangers. Load '+f(qc,0)+' W ('+f(qc*3.412,0)+' BTU/hr) including solar-free surface gain; sized with 10% margin.'};
+  }
+  const hq=kA*(timin-tamin);th.heater=hq>0?{w:hq,std:up(STD_HTR,hq)||hq}:null;
+  return{rows,dc:Object.values(dc).sort((a,b)=>b.v-a.v),xf,fla,mainO,disc,heatRows,Q,th,lineV,ctlV,ph};
+}
+
+/* ---------- rendering ---------- */
+let R;
+const libOpts=sel=>CATS.map(c=>{const ps=S.lib.filter(p=>p.cat===c);return ps.length?`<optgroup label="${esc(c)}">${ps.map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.pn)}: ${esc(p.desc)}</option>`).join('')}</optgroup>`:''}).join('')+(S.lib.some(p=>!CATS.includes(p.cat))?`<optgroup label="Uncategorized">${S.lib.filter(p=>!CATS.includes(p.cat)).map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.pn)}: ${esc(p.desc)}</option>`).join('')}</optgroup>`:'');
+const vTag=s=>s.t==='BP'?'<span class="v bp">Backplane</span>':s.t==='NONE'?'<span class="v bp">Passive</span>':`<span class="v ${s.t==='DC'?'dc':'ac'}">${esc(s.v+' V'+s.t)}</span>`;
+
+function renderItems(){
+  const tb=$('tItems').tBodies[0];const nd=R.rows.filter(r=>r.nodata);$('ndWarn').hidden=!nd.length;$('ndWarn').textContent=nd.length?'No power data for '+nd.map(r=>r.p.pn).join(', ')+'. These are left out of loads and heat until values are added in the Parts library.':'';
+  if(!S.project.items.length){tb.innerHTML=`<tr><td colspan="7" class="empty">No devices yet. Pick a part above and press Add device.</td></tr>`;return}
+  const byU=new Map(R.rows.map(r=>[r.it.u,r]));
+  tb.innerHTML=S.project.items.map(it=>{const r=byU.get(it.u);const p=r?.p;
+    return `<tr data-u="${it.u}"><td data-l="Tag"><input data-k="tag" value="${esc(it.tag)}" style="width:7em"></td>
+    <td data-l="Device"><div class="dev"><select data-k="id" style="min-width:16em">${p?'':'<option value="">(part missing)</option>'}${libOpts(it.id)}</select>${p&&okUrl(p.url)?`<a class="ds" href="${esc(p.url.trim())}" target="_blank" rel="noopener">Datasheet</a>`:''}</div></td>
+    <td data-l="Qty" class="n"><input data-k="qty" type="number" min="0" step="1" value="${esc(it.qty)}" style="width:5em"></td>
+    <td data-l="Supply">${r?(r.nodata?'<span class="v nd">No data</span>':vTag(r.s)):'–'}</td><td data-l="A each" class="n">${r?fA(r.amps):'–'}</td><td data-l="Heat W each" class="n">${r?f(r.heat,1):'–'}</td>
+    <td><button class="x" data-del="${it.u}" aria-label="Remove">×</button></td></tr>`}).join('');
+}
+
+function renderTables(){
+  const ps=r=>r.ps?`<br><span class="note">out ${f(r.outA,1)} A @ ${r.outV} V, ${f(r.eff*100,0)}% eff.</span>`:'';
+  $('tPow').innerHTML=`<thead><tr><th>Tag</th><th>Part no.</th><th>Description</th><th class="n">Qty</th><th>Supply</th><th class="n">A each</th><th class="n">A total</th><th class="n">Heat W</th><th>Protection, each device</th><th>Min. wire</th></tr></thead><tbody>${R.rows.map(r=>`<tr><td>${esc(r.it.tag)}</td><td>${esc(r.p.pn)}</td><td>${esc(r.p.desc)}${okUrl(r.p.url)?` <a class="ds" href="${esc(r.p.url.trim())}" target="_blank" rel="noopener">Datasheet</a>`:''}${ps(r)}</td><td class="n">${r.qty}</td><td>${r.nodata?'<span class="v nd">No data</span>':vTag(r.s)}</td><td class="n">${fA(r.amps)}</td><td class="n">${fA((r.amps+(r.fa||0))*r.qty)}</td><td class="n">${f(r.heat*r.qty,1)}</td><td>${esc(r.protTxt)}${num(r.p.ocpd)?' <span class="note">(datasheet)</span>':''}</td><td>${r.wire}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">Add devices to see results.</td></tr>'}</tbody>`;
+  const d=[];
+  for(const b of R.dc){const u=b.capA?b.loadA/b.capA:Infinity;
+    d.push(['<b>'+b.v+' VDC bus</b> load',fA(b.loadA)+' A / '+f(b.loadW,0)+' W']);
+    d.push(['Supply capacity',b.capA?fA(b.capA)+' A, '+(u>0.8?`<span class="warn">${f(u*100,0)}% loaded</span>`:`<span class="okc">${f(u*100,0)}% loaded</span>`):`<span class="warn">No ${b.v} V supply. Add ${up(STD_PS,b.loadA*1.25)??'>40'} A or larger</span>`]);
+    if(b.capA&&u>0.8)d.push(['Suggested supply',`${up(STD_PS,b.loadA*1.25)??'>40'} A (125% of load)`]);}
+  if(R.xf){const x=R.xf;d.push(['<b>Control transformer</b>',`${x.va} VA, ${R.lineV}:${R.ctlV} V (load ${f(x.load,0)} VA)`],['Primary protection',`${x.pri??'–'} A max, ${x.priPct}% of ${f(x.ip,2)} A (time-delay fuse)`],['Secondary protection',`${x.sec??'–'} A max, ${x.secPct}% of ${f(x.is,2)} A`]);}
+  else if(R.lineV===R.ctlV)d.push(['<b>Control power</b>','Fed directly at '+R.ctlV+' VAC, no transformer']);
+  d.push(['<b>Panel FLA</b> (nameplate)',f(R.fla,2)+' A @ '+R.lineV+' V '+R.ph+'ph'],['Main OCPD (≥125% FLA)',R.mainO+' A'],['Main disconnect','≥ '+R.disc+' A, rated for the main OCPD'],['SCCR',`<span class="note">Per UL 508A SB4: the lowest component rating in the power circuit. Mark it on the nameplate.</span>`]);
+  $('tDist').innerHTML='<tbody>'+d.map(r=>`<tr><td>${r[0]}</td><td class="n" style="white-space:normal">${r[1]}</td></tr>`).join('')+'</tbody>';
+  const t=R.th;
+  $('tHeat').innerHTML=`<thead><tr><th>Source</th><th class="n">Qty</th><th class="n">W total</th></tr></thead><tbody>${R.heatRows.filter(h=>h.tot>0).map(h=>`<tr><td>${esc(h.tag)} <span class="note">${esc(h.desc)}${h.ps?' (losses)':''}</span></td><td class="n">${h.qty}</td><td class="n">${f(h.tot,1)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total heat load</td><td></td><td class="n">${f(R.Q,1)} W<br>${f(R.Q*3.412,0)} BTU/hr</td></tr></tfoot>`;
+  $('thNote').innerHTML=`Effective surface ${f(t.A*10.764,1)} ft² (${f(t.A,2)} m²), excluding ${esc(covText(S.project.enc).toLowerCase())==='none'?'only the bottom':esc(covText(S.project.enc).toLowerCase())+' and bottom'}, k = ${t.k} W/m²·K. Temperature rise ${f(t.dT*1.8,1)} °F gives ${f(C2F(t.tint),0)} °F inside, sealed and with no cooling.${t.heater?` Heater for min. conditions: ${f(t.heater.w,0)} W, use a ${t.heater.std} W unit with thermostat.`:''}`;
+}
+
+function renderSummary(){
+  const t=R.th,limF=C2F(t.ti),inF=C2F(t.tint);
+  $('kpis').innerHTML=[[f(R.Q,0)+' W','Total heat'],[f(R.Q*3.412,0),'BTU/hr'],[`<span style="color:${inF>limF?'var(--ac)':inF>C2F(t.tt)?'var(--heat)':'var(--ok)'}">${f(inF,0)} °F</span>`,'Inside, no cooling'],[f(R.fla,1)+' A','Panel FLA @ '+R.lineV+' V']].map(k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+  $('recBox').innerHTML=`<div class="rec ${t.rec.ok?'ok':''}"><b>${esc(t.rec.t)}</b><p>${esc(t.rec.d)}</p></div>`;
+  $('dcBox').innerHTML=R.dc.map(b=>{const u=b.capA?b.loadA/b.capA:1;return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px"><span><b style="color:var(--dc)">${b.v} VDC</b> load ${fA(b.loadA)} A of ${b.capA?fA(b.capA)+' A':'no supply'}</span><span class="${u>0.8?'warn':'okc'}">${b.capA?f(u*100,0)+'%':'add supply'}</span></div><div class="meter"><i style="width:${Math.min(100,u*100)}%;background:${u>0.8?'var(--ac)':'var(--dc)'}"></i></div>`}).join('');
+}
+
+function draw(){
+  const s=$('svg'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const E=S.project.enc,eh=num(E.h)||36,ew=num(E.w)||30,t=R.th;
+  const thW=W<420?70:96,pad=14,lab=W<520?66:0,boxW=W-thW-pad*3-lab,boxH=H-pad*2-26;
+  const sc=Math.min(boxW/ew,boxH/eh),bw=ew*sc,bh=eh*sc,x0=pad+(boxW-bw)/2,y0=pad;
+  const heatFrac=Math.max(0,Math.min(1,(C2F(t.tint)-C2F(t.ta))/Math.max(10,(C2F(t.ti)-C2F(t.ta))*1.6)));
+  let o=`<defs><linearGradient id="bp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--panel)"/><stop offset="1" stop-color="var(--heat)" stop-opacity="${(0.08+heatFrac*0.5).toFixed(2)}"/></linearGradient></defs>`;
+  o+=`<rect x="${x0+6}" y="${y0+6}" width="${bw}" height="${bh}" rx="6" fill="var(--line)" opacity=".6"/>`;
+  o+=`<rect x="${x0}" y="${y0}" width="${bw}" height="${bh}" rx="6" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`;
+  const m=Math.max(8,bw*0.06);const ix=x0+m,iy=y0+m,iw=bw-2*m,ih=bh-2*m;
+  o+=`<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="var(--panel)"/><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="url(#bp)"/>`;
+  // devices on rails
+  const units=[];for(const r of R.rows.filter(r=>r.heat>0||r.ps))for(let i=0;i<Math.min(r.qty,24);i++)units.push(r);
+  const nR=Math.max(2,Math.min(6,Math.round(eh/8))),rowH=ih/nR,devH=Math.min(rowH*0.62,60);
+  const totalW=units.reduce((a,r)=>a+(r.ps?3:1.4+Math.min(r.heat,15)/10),0)||1;
+  const perRow=iw*0.92,scaleW=Math.min(perRow*nR*0.8/totalW,perRow/3);
+  let row=0,cx=ix+iw*0.04;
+  for(let k=0;k<nR;k++){const ry=iy+rowH*(k+0.5);o+=`<rect x="${ix+4}" y="${ry-3}" width="${iw-8}" height="6" fill="var(--mute)" opacity=".5"/>`;}
+  for(const r of units){const dw=(r.ps?3:1.4+Math.min(r.heat,15)/10)*scaleW;
+    if(cx+dw>ix+iw*0.96){row++;cx=ix+iw*0.04;if(row>=nR)break}
+    const ry=iy+rowH*(row+0.5)-devH/2,col=r.ps?'var(--ac)':r.s.t==='DC'?'var(--dc)':r.s.t==='BP'?'var(--mute)':'var(--ac)';
+    o+=`<rect x="${cx}" y="${ry}" width="${dw-2}" height="${devH}" rx="2" fill="${col}" opacity="${r.ps?0.85:0.75}"/><rect x="${cx}" y="${ry}" width="${dw-2}" height="${devH*0.18}" fill="var(--ink)" opacity=".25"/>`;
+    cx+=dw;}
+  o+=`<text x="${x0+bw/2}" y="${y0+bh+20}" text-anchor="middle">${esc(ew+' × '+eh+' × '+(num(E.d)||'')+' in, '+E.nema)}</text>`;
+  // thermometer
+  const tx=W-thW-pad+thW/2-8,ty=pad+20,tb=H-pad-50;
+  const temps=[C2F(t.ta),C2F(t.ti),C2F(t.tint),C2F(t.tt)],lo=Math.floor((Math.min(...temps)-10)/10)*10,hi=Math.ceil((Math.max(...temps)+10)/10)*10;
+  const Y=v=>tb-(v-lo)/(hi-lo)*(tb-ty);
+  o+=`<rect x="${tx-9}" y="${ty-6}" width="18" height="${tb-ty+12}" rx="9" fill="var(--panel)" stroke="var(--line)"/><circle cx="${tx}" cy="${tb+18}" r="16" fill="${C2F(t.tint)>C2F(t.ti)?'var(--ac)':'var(--heat)'}"/>`;
+  o+=`<rect x="${tx-5}" y="${Y(C2F(t.tint))}" width="10" height="${tb-Y(C2F(t.tint))+8}" fill="${C2F(t.tint)>C2F(t.ti)?'var(--ac)':'var(--heat)'}"/>`;
+  const mk=(v,lab,col,dash)=>`<line x1="${tx-16}" x2="${tx+14}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-width="2" ${dash?'stroke-dasharray="4 3"':''}/><text x="${tx-20}" y="${Y(v)+5}" text-anchor="end" style="font-size:13px">${lab} ${f(v,0)}°</text>`;
+  o+=mk(C2F(t.ti),'Max',`var(--ac)`,true)+mk(C2F(t.ta),'Amb',`var(--mute)`,false);
+  o+=`<text x="${tx}" y="${Math.max(ty-10,14)}" text-anchor="middle" style="font-weight:600">${f(C2F(t.tint),0)} °F</text>`;
+  s.innerHTML=o;
+}
+const ro=new ResizeObserver(()=>draw());ro.observe($('fig'));
+
+function bindForm(){
+  const P=S.project;
+  for(const k of ['name','tag','cust','by','rev','line','ph','ctl']){const el=$('p_'+k);el.value=P.meta[k]??'';el.oninput=()=>{P.meta[k]=el.value;update(false)}}
+  for(const k of SURF){const el=$('c_'+k);el.checked=!!getCov(P.enc)[k];el.onchange=()=>{getCov(P.enc)[k]=el.checked;update(false)}}
+  for(const k of ['h','w','d','mat','nema','ta','ti','tamin','timin']){const el=$('e_'+k);el.value=P.enc[k]??'';el.oninput=()=>{P.enc[k]=el.value;update(false)}}
+}
+function update(items=true){R=compute();if(items)renderItems();else refreshItemCells();renderTables();renderSummary();draw();persist()}
+function refreshItemCells(){const byU=new Map(R.rows.map(r=>[r.it.u,r]));for(const tr of $('tItems').tBodies[0].rows){const r=byU.get(+tr.dataset.u);if(!r||tr.cells.length<6)continue;tr.cells[3].innerHTML=r.nodata?'<span class="v nd">No data</span>':vTag(r.s);tr.cells[4].textContent=fA(r.amps);tr.cells[5].textContent=f(r.heat,1)}}
+
+$('tItems').addEventListener('input',e=>{const tr=e.target.closest('tr');if(!tr||!e.target.dataset.k)return;const it=S.project.items.find(i=>i.u==tr.dataset.u);if(!it)return;it[e.target.dataset.k]=e.target.value;update(e.target.dataset.k==='id')});
+$('tItems').addEventListener('click',e=>{const u=e.target.dataset.del;if(u==null)return;S.project.items=S.project.items.filter(i=>i.u!=u);update()});
+function fillPicker(){
+  const mf=$('fMfr').value,q=$('fQ').value.trim().toLowerCase();let ct=$('fCat').value;
+  const mfrs=[...new Set(S.lib.map(p=>p.mfr).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  $('fMfr').innerHTML='<option value="">All manufacturers</option>'+mfrs.map(m=>`<option${m===mf?' selected':''}>${esc(m)}</option>`).join('');
+  const byM=S.lib.filter(p=>!mf||p.mfr===mf);const present=new Set(byM.map(p=>p.cat));
+  const cats=CATS.filter(c=>present.has(c)).concat([...present].filter(c=>!CATS.includes(c)));
+  if(ct&&!present.has(ct))ct='';
+  $('fCat').innerHTML='<option value="">All device types</option>'+cats.map(c=>`<option${c===ct?' selected':''}>${esc(c)} (${byM.filter(p=>p.cat===c).length})</option>`.replace('<option','<option value="'+esc(c)+'"')).join('');
+  const parts=byM.filter(p=>(!ct||p.cat===ct)&&(!q||[p.pn,p.desc].join(' ').toLowerCase().includes(q)));
+  $('fCount').textContent='Device ('+parts.length+' match'+(parts.length===1?'':'es')+')';
+  $('fPart').innerHTML=parts.length?parts.map(p=>`<option value="${esc(p.id)}">${esc(p.pn)}: ${esc(p.desc)}${p.data==='nodata'?' (no data)':''}</option>`).join(''):'<option value="">No matching parts</option>';
+  $('bAddF').disabled=!parts.length;
+}
+$('fMfr').onchange=fillPicker;$('fCat').onchange=fillPicker;$('fQ').oninput=fillPicker;
+$('bAddF').onclick=()=>{const id=$('fPart').value;const p=S.lib.find(x=>x.id===id);if(!p)return;const u=Math.max(0,...S.project.items.map(i=>i.u))+1;S.project.items.push({u,id,qty:Math.max(1,parseInt($('fQty').value)||1),tag:'',fa:''});update();$('fQty').value=1;flash('Added '+p.pn);const tb=$('tItems').tBodies[0];tb.rows[tb.rows.length-1]?.querySelector('[data-k=tag]')?.focus()};
+/* ---------- BOM import ---------- */
+const normPn=v=>String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const stripSer=v=>String(v??'').replace(/\s*(\/\s*[A-Z]|,?\s*SER(IES)?\.?\s*[A-Z])\s*$/i,'');
+const BOMH=[['pn',/part\s*(no|num|#)|cat(alog)?\.?\s*(no|num|#)|model|mfr\.?\s*part|manufacturer\s*part|p\/n|^\s*part\s*$|^\s*pn\s*$/i],['qty',/qty|quantity|quan/i],['mfr',/manuf|mfr|mfg|make|vendor|brand/i],['desc',/desc/i],['tag',/tag|ref(erence)?\s*(des|$)|designation|device\s*id/i]];
+function bomParse(sheets){
+  for(const sh of sheets){const rows=sh.rows;
+    for(let i=0;i<Math.min(25,rows.length);i++){const cols={pn:[],qty:[],mfr:[],desc:[],tag:[]};
+      rows[i].forEach((h,j)=>{const t=String(h??'').trim();if(!t)return;for(const [k,re] of BOMH)if(re.test(t)){cols[k].push(j);break}});
+      if(!cols.pn.length)continue;
+      const owner=j=>cols.pn.reduce((best,P)=>Math.abs(j-P)<Math.abs(j-best)?P:best,cols.pn[0]);
+      const groups=cols.pn.map(P=>{const m={pn:P};for(const k of ['qty','mfr','desc','tag']){const c=cols[k].filter(j=>owner(j)===P).sort((x,y)=>Math.abs(x-P)-Math.abs(y-P));if(c.length)m[k]=c[0]}return m});
+      const lines=[];
+      for(const m of groups)for(const r of rows.slice(i+1)){const pn=String(r[m.pn]??'').trim();if(!pn)continue;let q=m.qty!=null?num(r[m.qty]):1;if(q==null)q=1;if(q<=0)continue;
+        lines.push({pn,qty:q,mfr:m.mfr!=null?String(r[m.mfr]??'').trim():'',desc:m.desc!=null?String(r[m.desc]??'').replace(/\s+/g,' ').trim():'',tag:m.tag!=null?String(r[m.tag]??'').trim():''})}
+      return{sheet:sh.name,map:{qty:groups.every(g=>g.qty!=null)?1:null},groups:groups.length,lines}}}
+  return null}
+function bomMatch(lines){
+  const idx=new Map();for(const p of S.lib){const k=normPn(p.pn);if(k&&!idx.has(k))idx.set(k,p)}
+  const matched=new Map(),unmatched=new Map();
+  for(const l of lines){const base=l.pn.replace(/\(.*?\)/g,' ').trim();const p=idx.get(normPn(l.pn))||idx.get(normPn(base))||idx.get(normPn(stripSer(base)));
+    if(p){const k=p.id+'|'+l.tag;const e=matched.get(k);if(e)e.qty+=l.qty;else matched.set(k,{id:p.id,pn:p.pn,bomPn:l.pn,tag:l.tag,qty:l.qty})}
+    else{const k=normPn(l.pn)+'|'+l.tag;const e=unmatched.get(k);if(e)e.qty+=l.qty;else unmatched.set(k,{...l})}}
+  return{matched:[...matched.values()],unmatched:[...unmatched.values()]}}
+const ENC_EX=/\b(light|lamp|fan|filter|grill|heater|air\s*cond\w*|exchanger|cooler|handle|latch|kit|plate|sub-?panel|back\s*panel|window|breather|drain|thermostat|hinge|shelf|pocket|rail|floor\s*stand|lock|gasket|plinth|caster|eyebolt|lifting)\b/i;
+function parseDims(text){const t=String(text||'').replace(/[”″]/g,'"');const U='("|in\\b\\.?|inch(?:es)?|mm)?',L='\\s*([HWD])?\\.?';
+  const m=t.match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*'+U+L+'\\s*[xX×*]\\s*(\\d+(?:\\.\\d+)?)\\s*'+U+L+'\\s*[xX×*]\\s*(\\d+(?:\\.\\d+)?)\\s*'+U+L,'i'));if(!m)return null;
+  let v=[+m[1],+m[4],+m[7]];const lt=[m[3],m[6],m[9]].map(x=>(x||'').toUpperCase()),un=[m[2],m[5],m[8]].join(' ').toLowerCase();
+  if(/mm/.test(un)||(!/"|in/.test(un)&&Math.max(...v)>150))v=v.map(x=>+(x/25.4).toFixed(1));
+  const o={};if(new Set(lt).size===3&&lt.every(Boolean))lt.forEach((k,i)=>o[k]=v[i]);else{o.H=v[0];o.W=v[1];o.D=v[2]}
+  return{h:o.H,w:o.W,d:o.D}}
+function findEnclosure(lines){let found=null;
+  for(const l of lines){const txt=l.desc+' '+l.pn;const isEnc=/enclosure|cabinet|junction\s*box|panel\s*box/i.test(l.desc)&&!ENC_EX.test(l.desc);
+    const hof=l.pn.match(/\bA-?(\d{2})(\d{2})(\d{2})(?!\d)/i)||l.pn.match(/\bSCE-?(\d{2})[A-Z]{1,3}(\d{2})(\d{2})/i);
+    if(!isEnc&&!(hof&&!ENC_EX.test(l.desc)))continue;
+    let d=parseDims(l.desc)||parseDims(l.pn);if(!d&&hof)d={h:+hof[1],w:+hof[2],d:+hof[3]};
+    const r={line:l};if(d){Object.assign(r,d)}
+    const nm=txt.match(/(?:NEMA|TYPE)\s*(4X|12|4|1)\b/i);if(nm)r.nema='NEMA '+nm[1].toUpperCase();
+    r.mount=/free[\s-]*standing|floor[\s-]*mount/i.test(txt)?'free':/wall[\s-]*mount/i.test(txt)?'wall':'';
+    r.mat=/stainless|\bss\b|\b30[4]\b|\b316\b/i.test(txt)?'4.5':/alumin/i.test(txt)?'12':/fiberglass|polycarb|non-?metal|polyester|\bfrp\b/i.test(txt)?'3.5':/steel|painted/i.test(txt)?'5.5':'';
+    if(d)return r;found=found||r}
+  return found}
+const MAT_N={'5.5':'painted steel','4.5':'stainless steel','12':'aluminum','3.5':'polycarbonate / fiberglass'};
+let bom=null;
+async function saveUnmatched(){if(!bom||!bom.unmatched.length)return false;
+  if(!window.XLSX){flash('The spreadsheet library did not load. Check your connection and reload.');return false}
+  const hasTag=bom.unmatched.some(u=>u.tag);
+  const aoa=[['Manufacturer','Part No.','Description','BOM Qty','Voltage','Amperage','Datasheet link'].concat(hasTag?['BOM Tag']:[])].concat(bom.unmatched.map(u=>[u.mfr,u.pn,u.desc,u.qty,'','',''].concat(hasTag?[u.tag]:[])));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:16},{wch:24},{wch:44},{wch:9},{wch:12},{wch:12},{wch:36},{wch:14}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Not in parts library');
+  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  return save(fname(bom.file.replace(/\.[^.]+$/,''))+' - not in parts library.xlsx',new Blob([out]))}
+function bomApply(replace){if(!bom)return;
+  let u=replace?0:Math.max(0,...S.project.items.map(i=>i.u));const add=bom.matched.map(m=>({u:++u,id:m.id,qty:m.qty,tag:m.tag,fa:''}));
+  S.project.items=replace?add:S.project.items.concat(add);
+  const en=bom.enc;let encMsg='';if(en&&en.h){Object.assign(S.project.enc,{h:en.h,w:en.w,d:en.d});if(en.nema)S.project.enc.nema=en.nema;if(en.mat)S.project.enc.mat=en.mat;if(en.mount)S.project.enc.cov={top:false,front:false,back:en.mount==='wall',left:false,right:false};bindForm();encMsg=` Enclosure set to ${en.h} × ${en.w} × ${en.d} in from ${en.line.pn}.`}
+  update();
+  const n=add.reduce((a,m)=>a+m.qty,0);flash(`Added ${add.length} lines (${n} devices) from the BOM`);
+  const un=bom.unmatched.length;$('bomBox').innerHTML=`<div class="imp"><b>Added ${add.length} BOM lines (${n} devices) to the panel.</b>${encMsg?`<p>${esc(encMsg.trim())}</p>`:''}${un?`<p>${un} part number${un===1?' was':'s were'} not in the parts library. That list is downloading as an Excel file; fill in Voltage and Amperage and import it on the Parts library tab.</p><div class="acts"><button class="btn sm" id="bomDl">Download the list again</button><button class="btn sm" id="bomX">Close</button></div>`:'<div class="acts" style="margin-top:8px"><button class="btn sm" id="bomX">Close</button></div>'}</div>`;
+  $('bomX').onclick=()=>{$('bomBox').innerHTML='';bom=null};if(un){$('bomDl').onclick=saveUnmatched;saveUnmatched()}}
+function bomShow(){const b=bom,mN=b.matched.reduce((a,m)=>a+m.qty,0),uN=b.unmatched.length;
+  const li=a=>a.map(x=>`<li>${esc(x.tag?x.tag+': ':'')}${esc(x.bomPn??x.pn)}${x.bomPn&&normPn(x.bomPn)!==normPn(x.pn)?' → '+esc(x.pn):''} × ${f(x.qty,0)}</li>`).join('');
+  $('bomBox').innerHTML=`<div class="imp"><b>${esc(b.file)}</b> (sheet ${esc(b.sheet)}): ${b.lines} BOM lines${b.groups>1?` read from ${b.groups} side-by-side column sets`:''}${b.map.qty==null?', no quantity column found so each line counts as 1':''}.
+   ${b.enc?`<p>${b.enc.h?`<b>Enclosure found:</b> ${esc(b.enc.line.pn)}, ${b.enc.h} H × ${b.enc.w} W × ${b.enc.d} D in${b.enc.nema?', '+b.enc.nema:''}${b.enc.mat?', '+MAT_N[b.enc.mat]:''}${b.enc.mount==='free'?', free-standing (all surfaces open)':b.enc.mount==='wall'?', wall-mounted (back unchecked as heat transferring)':''}. These will fill the Enclosure &amp; ambient section.`:`<b>Enclosure found</b> (${esc(b.enc.line.pn)}) but no dimensions could be read. Enter them in Enclosure &amp; ambient.`}</p>`:'<p class="note">No enclosure found in the BOM, so the enclosure dimensions are unchanged.</p>'}
+   <p><span class="okc">${b.matched.length} line${b.matched.length===1?'':'s'} (${f(mN,0)} devices) match the parts library.</span> ${uN?`<span class="warn">${uN} part number${uN===1?' is':'s are'} not in the library</span> and will be saved to a new Excel file.`:'Every part number was found.'}</p>
+   <div class="acts"><button class="btn sm pri" id="bomAdd"${b.matched.length?'':' disabled'}>Add to device list</button><button class="btn sm" id="bomRep"${b.matched.length?'':' disabled'}>Replace device list</button>${uN?'<button class="btn sm" id="bomDl">Download not-in-library list (.xlsx)</button>':''}<button class="btn sm" id="bomX">Cancel</button></div>
+   ${b.matched.length?`<details><summary>Matched (${b.matched.length})</summary><ul class="bomlist">${li(b.matched)}</ul></details>`:''}${uN?`<details${b.matched.length?'':' open'}><summary>Not in library (${uN})</summary><ul class="bomlist">${li(b.unmatched)}</ul></details>`:''}</div>`;
+  $('bomAdd').onclick=()=>bomApply(false);$('bomRep').onclick=()=>bomApply(true);$('bomX').onclick=()=>{$('bomBox').innerHTML='';bom=null};if(uN)$('bomDl').onclick=saveUnmatched}
+function bomLoad(file,sheets){const p=bomParse(sheets);
+  if(!p||!p.lines.length){$('bomBox').innerHTML=`<div class="imp warn">No BOM rows found in ${esc(file)}. The sheet needs a part number column (for example "Part No.", "Catalog No." or "Model") and ideally a "Qty" column.</div>`;return}
+  const enc=findEnclosure(p.lines),mt=bomMatch(p.lines);if(enc)mt.unmatched=mt.unmatched.filter(u=>normPn(u.pn)!==normPn(enc.line.pn));
+  bom={file,sheet:p.sheet,map:p.map,groups:p.groups,lines:p.lines.length,enc,...mt};bomShow()}
+$('bBom').onclick=()=>$('fBom').click();
+$('fBom').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{if(!window.XLSX)throw new Error('The spreadsheet reader did not load. Check your connection and reload.');
+    const wb=XLSX.read(await file.arrayBuffer());bomLoad(file.name,wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''})})))}
+  catch(err){$('bomBox').innerHTML=`<div class="imp warn">${esc(err.message)}</div>`}};
+let clearArm=0;$('bClear').onclick=e=>{if(Date.now()-clearArm<3000){S.project.items=[];update();e.target.textContent='Clear list'}else{clearArm=Date.now();e.target.textContent='Tap again to clear';setTimeout(()=>e.target.textContent='Clear list',3000)}};
+
+/* ---------- tabs ---------- */
+const tab=v=>{$('vCalc').hidden=v!=='calc';$('vLib').hidden=v!=='lib';$('tCalc').setAttribute('aria-selected',v==='calc');$('tLib').setAttribute('aria-selected',v==='lib');if(v==='lib')renderLib();else{fillPicker();update()}};
+$('tCalc').onclick=()=>tab('calc');$('tLib').onclick=()=>tab('lib');
+
+/* ---------- library ---------- */
+const LCOLS=[['cat','Category'],['mfr','Mfr'],['pn','Part no.'],['desc','Description'],['supply','Supply'],['amps','A @ supply'],['bpW','Backplane W'],['heat','Heat W'],['outV','Out V'],['outA','Out A'],['eff','Eff %'],['inA','In A rated'],['url','Datasheet link'],['note','Notes']];
+function renderLib(){
+  const nd=S.lib.filter(p=>p.data==='nodata').length,q=($('libQ').value||'').toLowerCase();$('libNote').textContent=S.lib.length+' parts'+(nd?`, ${nd} without power data (orange)`:'')+'. Hover a note to see the original spreadsheet values.';
+  $('tLibT').innerHTML=`<thead><tr>${LCOLS.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${S.lib.filter(p=>!q||[p.pn,p.desc,p.mfr,p.cat].join(' ').toLowerCase().includes(q)).map(p=>`<tr data-id="${esc(p.id)}"${p.data==='nodata'?' class="ndrow"':''}>${LCOLS.map(([k,l])=>{
+    if(k==='cat')return `<td data-l="${l}"><select data-k="cat">${CATS.concat(CATS.includes(p.cat)?[]:[p.cat]).map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></td>`;
+    if(k==='supply')return `<td data-l="${l}"><select data-k="supply" style="width:7.5em">${SUPPLIES.concat(SUPPLIES.includes(p.supply)?[]:[p.supply]).map(c=>`<option${c===p.supply?' selected':''}>${esc(c)}</option>`).join('')}</select></td>`;
+    if(k==='url'){const ok=okUrl(p.url);return `<td data-l="${l}"><div class="dev"><input data-k="url" type="url" placeholder="https://" value="${esc(p.url??'')}" style="width:14em">${ok?`<a class="ds" href="${esc(p.url.trim())}" target="_blank" rel="noopener" aria-label="Open datasheet">Open</a>`:''}</div></td>`}
+    const w=k==='desc'||k==='note'?'15em':['mfr','pn'].includes(k)?'8.5em':'5em';
+    return `<td data-l="${l}"><input data-k="${k}" value="${esc(p[k]??'')}" style="width:${w}"${['mfr','pn','desc','note'].includes(k)?'':' inputmode="decimal"'}${k==='note'&&p.src?` title="Source: ${esc(p.src)}"`:''}></td>`}).join('')}<td><button class="x" data-del="${esc(p.id)}" aria-label="Delete part">×</button></td></tr>`).join('')||`<tr><td colspan="15" class="empty">${S.lib.length?'No parts match the search.':'The library is empty. Use Import Excel / CSV or + Add part.'}</td></tr>`}</tbody>`;
+}
+$('tLibT').addEventListener('change',e=>{const tr=e.target.closest('tr');const p=S.lib.find(x=>x.id===tr?.dataset.id);if(!p||!e.target.dataset.k)return;p[e.target.dataset.k]=e.target.value;if(['amps','bpW','heat','inA','outA'].includes(e.target.dataset.k)&&e.target.value!==''&&p.data==='nodata'){p.data='ok';tr.classList.remove('ndrow')}persist();if(['cat','url'].includes(e.target.dataset.k))renderLib()});
+$('tLibT').addEventListener('click',e=>{const id=e.target.dataset.del;if(id==null)return;if(S.project.items.some(i=>i.id===id)){flash('That part is used in the project. Remove it there first.');return}S.lib=S.lib.filter(p=>p.id!==id);persist();renderLib()});
+$('libQ').oninput=renderLib;
+{const top=$('libTop'),bot=$('libScroll');let lock=false;
+ const sizeTop=()=>{top.firstElementChild.style.width=bot.scrollWidth+'px';top.hidden=bot.scrollWidth<=bot.clientWidth+1};
+ top.addEventListener('scroll',()=>{if(lock){lock=false;return}lock=true;bot.scrollLeft=top.scrollLeft});
+ bot.addEventListener('scroll',()=>{if(lock){lock=false;return}lock=true;top.scrollLeft=bot.scrollLeft});
+ const libRO=new ResizeObserver(sizeTop);libRO.observe(bot);libRO.observe($('tLibT'));}
+$('bAddPart').onclick=()=>{S.lib.unshift({id:'p'+Date.now().toString(36),cat:'PLC I/O',mfr:'',pn:'',desc:'',supply:'24VDC',amps:'',bpW:'',heat:'',note:'',data:'ok'});persist();renderLib();$('tLibT').tBodies[0].rows[0].querySelector('[data-k=pn]')?.focus()};
+let resetArm=0;$('bReset').onclick=e=>{if(Date.now()-resetArm<3000){S.lib=clone(DEFAULT_LIB);S.project.items=S.project.items.filter(i=>S.lib.some(p=>p.id===i.id));persist();renderLib();e.target.textContent='Restore default';flash('Library restored')}else{resetArm=Date.now();e.target.textContent='Tap again to replace';setTimeout(()=>e.target.textContent='Restore default',3000)}};
+
+/* import */
+const HMAP=[['id',/^\s*id\s*$/i],['url',/datasheet|link|url/i],['note',/^\s*notes?\s*$/i],['bpW',/backplane/i],['heat',/heat|dissip|loss/i],['outA',/out.*(amp|curr|\ba\b)|rated output/i],['outV',/out.*(volt|\bv\b)/i],['inA',/in(put)?\b.*(amp|curr)|input\s*a|^\s*in a\b/i],['eff',/eff/i],['ocpd',/ocpd|breaker|fuse|protect/i],['pn',/part|cat(alog)?\.?\s*(no|#|num)|model|p\/n|item/i],['amps',/amperage/i],['mfr',/manuf|mfr|mfg|brand|vendor|make/i],['desc',/desc|name/i],['cat',/categ|type|group|class/i],['supply',/volt|supply|vdc|vac/i],['amps',/amp|current|draw|\ba\b/i],['watts',/watt|power|\bw\b/i]];
+function mapHeaders(hdr){const m={};hdr.forEach((h,i)=>{const s=String(h??'').trim();if(!s)return;for(const [k,re] of HMAP)if(re.test(s)&&m[k]==null){m[k]=i;break}});return m}
+const normCat=(c,row)=>{const s=String(c||'').toLowerCase();if(/supply|psu|power s/.test(s)||(!s&&row.outA))return 'Power supply';if(/switch|ethernet|network/.test(s))return 'Ethernet switch';if(/cpu|controller|processor/.test(s))return 'PLC CPU';if(/i\/?o|input|output|module|card/.test(s))return 'PLC I/O';if(/comm|adapter|gateway|scanner/.test(s))return 'Communication';if(/hmi|panel view|operator|display/.test(s))return 'HMI';return c?String(c):'Other DC'};
+let pending=null;
+$('bImp').onclick=()=>$('fImp').click();
+$('fImp').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{if(!window.XLSX)throw new Error('The spreadsheet reader did not load. Check your connection and reload.');
+    const wb=XLSX.read(await file.arrayBuffer());const parts=[];let used=[];
+    for(const name of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:''});
+      let best=-1,bm=null,bs=0;for(let i=0;i<Math.min(15,rows.length);i++){const m=mapHeaders(rows[i]);const sc=Object.keys(m).length;if(sc>bs){bs=sc;best=i;bm=m}}
+      if(bs<2||bm.pn==null&&bm.desc==null)continue;used.push(name);
+      for(const r of rows.slice(best+1)){const g=k=>bm[k]!=null?String(r[bm[k]]).trim():'';if(!g('pn')&&!g('desc'))continue;
+        let p;
+        if(bm.bpW!=null||bm.id!=null){const sup=g('supply')||'None',isPS=g('outA')!=='';
+          p={id:'',cat:g('cat')||'Other DC',mfr:g('mfr'),pn:g('pn'),desc:g('desc')||g('pn'),supply:sup,amps:num(g('amps'))??'',bpW:num(g('bpW'))??'',heat:num(g('heat'))??'',outV:'',outA:'',eff:'',inA:'',ocpd:'',url:'',note:g('note'),src:'',data:'ok'};
+          if(!isPS&&p.amps===''&&p.bpW===''&&p.heat==='')p.data=/^none/i.test(sup)?'passive':'nodata';}
+        else p=parseRow(g('mfr'),g('desc')||g('pn'),g('pn'),g('supply'),g('amps')||(g('watts')?g('watts')+' W':''));
+        p.id=g('id')||('i'+Math.random().toString(36).slice(2,9));if(okUrl(g('url')))p.url=g('url').trim();if(g('note')&&!p.note)p.note=g('note');
+        for(const k of ['heat','outV','outA','eff','inA'])if(g(k)!==''&&num(g(k))!=null)p[k]=num(g(k));
+        if(g('cat'))p.cat=normCat(g('cat'),p);if(p.outA!==''){p.cat='Power supply';if(p.outV==='')p.outV=24;}parts.push(p)}}
+    if(!parts.length)throw new Error('No part rows found. The sheet needs headers such as Part No., Description, Voltage, Amps or Watts.');
+    pending=parts;
+    $('impBox').innerHTML=`<div class="imp"><b>Found ${parts.length} parts</b> in ${esc(used.join(', '))} (${esc(file.name)}). <div class="acts" style="margin-top:8px"><button class="btn sm pri" id="iRep">Replace library</button><button class="btn sm" id="iAdd">Add to library</button><button class="btn sm" id="iCan">Cancel</button></div></div>`;
+    $('iRep').onclick=()=>{S.lib=pending;S.project.items=S.project.items.filter(i=>S.lib.some(p=>p.id===i.id));done()};
+    $('iAdd').onclick=()=>{const ids=new Set(S.lib.map(p=>p.id));for(const p of pending)if(ids.has(p.id))p.id='i'+Math.random().toString(36).slice(2,9);S.lib=S.lib.concat(pending);done()};
+    $('iCan').onclick=()=>{pending=null;$('impBox').innerHTML=''};
+    const done=()=>{pending=null;$('impBox').innerHTML='';persist();renderLib();flash('Library updated')};
+  }catch(err){$('impBox').innerHTML=`<div class="imp warn">${esc(err.message)}</div>`}};
+
+/* ---------- files ---------- */
+let dl=null,dlP=null;try{dlP=window.claude?.use?.('downloads')?.then(d=>{dl=d;return d}).catch(()=>null)}catch(e){}
+const flash=msg=>{const d=document.createElement('div');d.className='flash';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)};
+function plainDownload(filename,data){const type=filename.endsWith('.json')?'application/json':filename.endsWith('.csv')?'text/csv':filename.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/pdf';const blob=data instanceof Blob?data:new Blob([data],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);flash('Downloading '+filename)}
+async function save(filename,data){
+  if(!dl&&dlP)await Promise.race([dlP,new Promise(r=>setTimeout(r,1500))]);
+  if(dl){try{await dl.save({filename,data});flash('Saved '+filename);return true}catch(e){const c=e?.code;if(c==='declined')return false;if(c==='rate_limited'){flash('Another save is open. Try again in a moment.');return false}}}
+  if(window.__iosShare){const r=await window.__iosShare(filename,data);if(r!==null)return r}
+  try{plainDownload(filename,data);return true}catch(e){flash('Could not save the file here');return false}
+}
+const fname=s=>(String(s||'panel').replace(/[^\w\s.-]/g,'').trim()||'panel');
+$('bSave').onclick=()=>save(fname(S.project.meta.tag+' '+S.project.meta.name)+'.json',JSON.stringify({app:'panelcalc',v:1,project:S.project,lib:S.lib},null,1));
+$('bOpen').onclick=()=>$('fProj').click();
+$('fProj').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{const j=JSON.parse(await file.text());if(!j.project)throw 0;S.project=j.project;if(Array.isArray(j.lib)){const ids=new Set(S.lib.map(p=>p.id));S.lib=S.lib.concat(j.lib.filter(p=>!ids.has(p.id)))}bindForm();tab('calc');flash('Opened '+file.name)}catch(err){flash('That file is not a saved panel project')}};
+const libCsv=()=>{const cols=['id'].concat(LCOLS.map(c=>c[0]));const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};return [['ID'].concat(LCOLS.map(c=>c[1])).map(q).join(',')].concat(S.lib.map(p=>cols.map(k=>q(p[k])).join(','))).join('\n')};
+$('bExp').onclick=()=>save('parts library.csv',libCsv());
+$('bClearLib').onclick=()=>{if(!S.lib.length){flash('The library is already empty');return}
+  $('impBox').innerHTML=`<div class="imp danger"><b>Are you sure you want to clear the parts library?</b><p>This removes all ${S.lib.length} parts. A backup CSV of the current library downloads first, and you can re-import it to restore everything. Devices in the current project will show as "part missing" until the library is restored.</p><div class="acts"><button class="btn sm danger" id="cYes">Yes, back up and clear</button><button class="btn sm" id="cNo">Cancel</button></div></div>`;
+  $('cNo').onclick=()=>{$('impBox').innerHTML=''};
+  $('cYes').onclick=async()=>{$('cYes').disabled=true;const d=new Date(),st=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+    const ok=await save('parts library backup '+st+'.csv',libCsv());
+    if(!ok){$('impBox').innerHTML='<div class="imp warn">The backup was not saved, so the library was not cleared.</div>';return}
+    S.lib=[];persist();$('impBox').innerHTML='';$('libQ').value='';renderLib();flash('Library cleared. Backup downloaded.')}};
+
+/* ---------- PDF ---------- */
+$('bPdf').onclick=async()=>{
+  if(!window.jspdf){flash('The PDF library did not load. Check your connection and reload.');return}
+  R=compute();const M=S.project.meta,E=S.project.enc,t=R.th;
+  const doc=new jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'});const pw=doc.internal.pageSize.getWidth();
+  const blue=[29,91,196],ink=[22,25,27];
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...ink);doc.text('Control Panel Load & Heat Calculation',40,44);
+  try{const lw=115,lh=lw*62/204;doc.addImage(LOGO,'PNG',pw-40-lw,16,lw,lh)}catch(e){}
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  const d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  doc.text(`Project: ${M.name||''}    Panel: ${M.tag||''}    Customer: ${M.cust||''}    Designed by: ${M.by||''}    Rev: ${M.rev||''}    Date: ${ds}`,40,62);
+  doc.text(`Supply: ${R.lineV} V ${R.ph}-phase, control ${R.ctlV} VAC    Enclosure: ${E.h} x ${E.w} x ${E.d} in, ${E.nema}, ${document.querySelector('#e_mat option:checked').text}, non-transferring: ${covText(E)}`,40,76);
+  const head={fillColor:blue,textColor:255,fontStyle:'bold'};
+  const box=(x,label,val)=>{doc.setDrawColor(200);doc.rect(x,88,(pw-80)/4-6,46);doc.setFontSize(9);doc.setTextColor(90);doc.text(label,x+8,102);doc.setFontSize(15);doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.text(val,x+8,124);doc.setFont('helvetica','normal')};
+  const bw=(pw-80)/4;box(40,'Total heat load',f(R.Q,0)+' W');box(40+bw,'Heat load',f(R.Q*3.412,0)+' BTU/hr');box(40+bw*2,'Internal temp, no cooling',f(C2F(t.tint),0)+' °F (limit '+f(C2F(t.ti),0)+' °F)');box(40+bw*3,'Panel FLA',f(R.fla,2)+' A @ '+R.lineV+' V');
+  doc.autoTable({startY:146,head:[['Tag','Part no.','Description','Qty','Supply','A each','A total','Protection (each device)','Min. wire','Heat W total']],
+    body:R.rows.map(r=>[r.it.tag,r.p.pn,r.p.desc,r.qty,r.nodata?'NO DATA':r.s.t==='BP'?'Backplane':r.s.t==='NONE'?'Passive':r.s.v+' V'+r.s.t,fA(r.amps),fA((r.amps+(r.fa||0))*r.qty),r.protTxt,r.wire,f(r.heat*r.qty,1)]),
+    headStyles:head,styles:{fontSize:8,cellPadding:3},columnStyles:{3:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'},10:{halign:'right'}},margin:{left:40,right:40}});
+  const dist=[];for(const b of R.dc){dist.push([b.v+' VDC bus load',fA(b.loadA)+' A / '+f(b.loadW,0)+' W'],[b.v+' VDC supply capacity',b.capA?fA(b.capA)+' A ('+f(b.loadA/b.capA*100,0)+'% loaded)':'NONE: add '+(up(STD_PS,b.loadA*1.25)??'>40')+' A supply'])}
+  if(R.xf)dist.push(['Control transformer',R.xf.va+' VA, '+R.lineV+':'+R.ctlV+' V (load '+f(R.xf.load,0)+' VA)'],['Transformer primary OCPD',(R.xf.pri??'–')+' A max ('+R.xf.priPct+'% of '+f(R.xf.ip,2)+' A)'],['Transformer secondary OCPD',(R.xf.sec??'–')+' A max ('+R.xf.secPct+'% of '+f(R.xf.is,2)+' A)']);
+  dist.push(['Panel FLA',f(R.fla,2)+' A'],['Main OCPD (>=125% FLA)',R.mainO+' A'],['Main disconnect','>= '+R.disc+' A'],['SCCR','Per UL 508A SB4, lowest rated component in power circuit']);
+  const y1=doc.lastAutoTable.finalY+16;
+  doc.autoTable({startY:y1,head:[['Distribution','']],body:dist,headStyles:head,styles:{fontSize:8.5,cellPadding:3},margin:{left:40,right:pw/2+8},tableWidth:pw/2-48});
+  const th=[['Non-heat transferring surfaces',covText(E)+' (bottom never counted)'],['Effective surface area',f(t.A*10.764,1)+' ft² ('+f(t.A,2)+' m²), k = '+t.k+' W/m²K'],['Max ambient / max internal',f(C2F(t.ta),0)+' °F / '+f(C2F(t.ti),0)+' °F'],['Temperature rise, sealed',f(t.dT*1.8,1)+' °F, giving '+f(C2F(t.tint),0)+' °F inside'],['Heat to remove',t.qc>0?f(t.qc,0)+' W ('+f(t.qc*3.412,0)+' BTU/hr)':'None'],['Recommendation',t.rec.t]];
+  if(t.heater)th.push(['Heater (min. conditions)',f(t.heater.w,0)+' W, use '+t.heater.std+' W with thermostat']);
+  doc.autoTable({startY:y1,head:[['Thermal','']],body:th,headStyles:head,styles:{fontSize:8.5,cellPadding:3},margin:{left:pw/2+8,right:40},tableWidth:pw/2-48});
+  doc.autoTable({startY:Math.max(doc.lastAutoTable.finalY,y1)+16,head:[['Heat source','Qty','W total']],body:R.heatRows.filter(h=>h.tot>0).map(h=>[h.tag+'  '+h.desc+(h.ps?' (losses)':''),h.qty,f(h.tot,1)]).concat([['TOTAL','',f(R.Q,1)+' W  /  '+f(R.Q*3.412,0)+' BTU/hr']]),headStyles:head,styles:{fontSize:8,cellPadding:3},columnStyles:{1:{halign:'right'},2:{halign:'right'}},margin:{left:40,right:40}});
+  const refs=[...new Map(R.rows.filter(r=>okUrl(r.p.url)).map(r=>[r.p.pn,r.p.url.trim()])).entries()];
+  if(refs.length)doc.autoTable({startY:doc.lastAutoTable.finalY+16,head:[['Part no.','Datasheet reference']],body:refs,headStyles:head,styles:{fontSize:8,cellPadding:3},columnStyles:{0:{cellWidth:110},1:{textColor:blue}},margin:{left:40,right:40},didDrawCell:c=>{if(c.section==='body'&&c.column.index===1)doc.link(c.cell.x,c.cell.y,c.cell.width,c.cell.height,{url:c.cell.raw})}});
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(110);doc.text('Design aid only. Verify against manufacturer data, UL 508A, NFPA 79 and NEC. Thermal per IEC TR 60890 surface-area method; 1 W = 3.412 BTU/hr. Page '+i+' of '+n,40,doc.internal.pageSize.getHeight()-20)}
+  await save(fname((M.tag||'')+' '+(M.name||'')+' load and heat calc')+'.pdf',doc.output('blob'));
+};
+
+bindForm();fillPicker();update();
+}
+</script>
+
+<div class="inst" id="inst" hidden><p>Install this app: tap <b>Share</b> <span aria-hidden="true">&#x2B06;&#xFE0E;</span>, then <b>Add to Home Screen</b>.</p><button id="instX">Got it</button></div>
+<script>
+{
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+let seen=false;try{seen=localStorage.getItem('panelcalc.inst')==='1'}catch(e){}
+if(ios&&!standalone&&!seen){const b=document.getElementById('inst');b.hidden=false;document.getElementById('instX').onclick=()=>{b.hidden=true;try{localStorage.setItem('panelcalc.inst','1')}catch(e){}}}
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

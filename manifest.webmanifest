@@ -1,0 +1,15 @@
+{
+  "name": "Panel Load & Heat Calc",
+  "short_name": "Panel Calc",
+  "description": "UL 508A control panel load, circuit protection and enclosure heat calculator.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e3e4df",
+  "theme_color": "#16191b",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
